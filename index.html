@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Standing Waves on a String — Interactive Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0a1930;
+    --ink-2:#0d2040;
+    --panel:#112544;
+    --panel-2:#0f1f3b;
+    --grid-line: rgba(150,190,255,0.07);
+    --grid-line-strong: rgba(150,190,255,0.14);
+    --border: rgba(150,190,255,0.16);
+    --wave:#5eead4;
+    --wave-glow: rgba(94,234,212,0.35);
+    --node:#fb923c;
+    --node-glow: rgba(251,146,60,0.45);
+    --antinode:#ffd166;
+    --left-wave:#7dd3fc;
+    --right-wave:#f0abfc;
+    --text-1:#eaf2ff;
+    --text-2:#9fb0cc;
+    --text-3:#6c7fa0;
+    --danger:#fb7185;
+    --radius: 10px;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --display: 'Space Grotesk', var(--sans);
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0;
+    background:
+      linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0/40px 40px,
+      radial-gradient(ellipse at 20% -10%, #143160 0%, var(--ink) 55%),
+      var(--ink);
+    color: var(--text-1);
+    font-family: var(--sans);
+    min-height:100vh;
+  }
+
+  a{ color: var(--wave); }
+
+  .wrap{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  header.top{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom: 26px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .eyebrow{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--wave);
+  }
+
+  h1{
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 38px);
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .sub{
+    color: var(--text-2);
+    font-size: 15px;
+    max-width: 62ch;
+    line-height: 1.5;
+    margin: 2px 0 0;
+  }
+
+  .sub b{ color: var(--text-1); font-weight: 600; }
+
+  /* ---------- layout ---------- */
+  .layout{
+    display:grid;
+    grid-template-columns: 1fr 340px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px){
+    .layout{ grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px){
+    canvas#stringCanvas{ height: 240px; }
+    canvas#scopeCanvas{ height: 100px; }
+    .wrap{ padding: 18px 14px 40px; }
+  }
+
+  .panel{
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    position: relative;
+  }
+
+  /* corner-bracket "schematic" motif — the signature element */
+  .bracketed{ position:relative; }
+  .bracketed::before, .bracketed::after,
+  .bracketed .bl, .bracketed .br{
+    content:"";
+    position:absolute;
+    width:16px; height:16px;
+    border: 2px solid var(--wave-glow);
+    opacity:.9;
+  }
+  .bracketed::before{ top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .bracketed::after{ top:-1px; right:-1px; border-left:none; border-bottom:none; }
+  .bracketed .bl{ bottom:-1px; left:-1px; border-right:none; border-top:none; }
+  .bracketed .br{ bottom:-1px; right:-1px; border-left:none; border-top:none; }
+
+  .canvas-panel{
+    padding: 18px 18px 14px;
+  }
+
+  .canvas-panel .label-row{
+    display:flex;
+    justify-content: space-between;
+    align-items:baseline;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-3);
+    letter-spacing:.04em;
+  }
+
+  .canvas-panel .label-row .tag{
+    color: var(--text-2);
+  }
+
+  canvas#stringCanvas{
+    width: 100%;
+    height: 320px;
+    display:block;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.15);
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas#stringCanvas:active{ cursor: grabbing; }
+
+  .legend{
+    display:flex; flex-wrap:wrap; gap: 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-2);
+    font-family: var(--mono);
+  }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .swatch{ width:14px; height:3px; border-radius:2px; display:inline-block; }
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:flex; flex-direction:column; gap:14px;
+  }
+
+  .group{
+    padding: 16px 16px 14px;
+  }
+
+  .group h2{
+    font-family: var(--display);
+    font-size: 13px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin: 0 0 12px;
+    color: var(--text-2);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+
+  .field{ margin-bottom: 14px; }
+  .field:last-child{ margin-bottom: 0; }
+
+  .field .row{
+    display:flex; justify-content: space-between; align-items:baseline;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  .field .row .name{ color: var(--text-1); }
+  .field .row .val{ font-family: var(--mono); color: var(--wave); font-size: 12.5px; }
+
+  input[type=range]{
+    -webkit-appearance:none;
+    appearance:none;
+    width:100%;
+    height: 4px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--wave) var(--fill,50%), rgba(150,190,255,0.15) var(--fill,50%));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:15px; height:15px; border-radius:50%;
+    background: var(--text-1);
+    border: 2px solid var(--wave);
+    cursor:pointer;
+    box-shadow: 0 0 8px var(--wave-glow);
+    margin-top: -0.5px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px; height:13px; border-radius:50%;
+    background: var(--text-1);
+    border: 2px solid var(--wave);
+    cursor:pointer;
+    box-shadow: 0 0 8px var(--wave-glow);
+  }
+  input[type=range]:disabled{ opacity:.4; }
+  input[type=range]:focus-visible{
+    outline: 2px solid var(--wave);
+    outline-offset: 4px;
+    border-radius: 3px;
+  }
+  button:focus-visible{ outline: 2px solid var(--wave); outline-offset: 2px; }
+  .switch input:focus-visible + .slider-el{ box-shadow: 0 0 0 3px var(--wave-glow); }
+
+  .hint{ font-size: 11.5px; color: var(--text-3); margin-top:4px; line-height:1.4; }
+
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between;
+    font-size: 13px;
+    padding: 6px 0;
+  }
+  .switch{
+    position:relative; width:38px; height:22px; flex:0 0 auto;
+  }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider-el{
+    position:absolute; inset:0; background: rgba(150,190,255,0.18);
+    border-radius: 22px; transition:.15s; cursor:pointer;
+  }
+  .slider-el::before{
+    content:""; position:absolute; width:16px; height:16px; left:3px; top:3px;
+    background: var(--text-1); border-radius:50%; transition:.15s;
+  }
+  .switch input:checked + .slider-el{ background: var(--wave); }
+  .switch input:checked + .slider-el::before{ transform: translateX(16px); background:#06202a; }
+
+  .btn-row{ display:flex; gap:8px; flex-wrap:wrap; }
+
+  button{
+    font-family: var(--sans);
+    font-weight:600;
+    font-size: 12.5px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: rgba(150,190,255,0.06);
+    color: var(--text-1);
+    padding: 9px 12px;
+    cursor:pointer;
+    transition: .12s ease;
+  }
+  button:hover{ background: rgba(150,190,255,0.14); border-color: var(--wave-glow); }
+  button:active{ transform: translateY(1px); }
+  button.primary{
+    background: linear-gradient(180deg, #6ff0d9, #3ec9ae);
+    color:#062420;
+    border-color: transparent;
+  }
+  button.primary:hover{ filter:brightness(1.05); }
+  button:disabled{ opacity:.5; cursor:not-allowed; }
+  button.icon{ width:36px; padding:9px 0; text-align:center; }
+
+  /* ---------- readouts ---------- */
+  .readout-grid{
+    display:grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+  }
+  .readout{
+    font-family: var(--mono);
+  }
+  .readout .k{ font-size: 10.5px; color: var(--text-3); text-transform:uppercase; letter-spacing:.06em; }
+  .readout .v{ font-size: 16px; color: var(--text-1); margin-top:2px; }
+  .readout .v em{ color: var(--wave); font-style:normal; }
+
+  .equation{
+    font-family: var(--mono);
+    font-size: 13.5px;
+    background: rgba(0,0,0,0.25);
+    border: 1px dashed var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    margin-top: 12px;
+    color: var(--wave);
+    overflow-x:auto;
+    white-space:nowrap;
+  }
+  .equation .dim{ color: var(--text-3); }
+
+  .badge{
+    display:inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    margin-left: 6px;
+  }
+  .badge.node{ background: rgba(251,146,60,0.18); color: var(--node); }
+  .badge.anti{ background: rgba(255,209,102,0.18); color: var(--antinode); }
+  .badge.mid{ background: rgba(150,190,255,0.12); color: var(--text-2); }
+
+  /* ---------- scope strip ---------- */
+  .scope-panel{
+    margin-top: 20px;
+    padding: 16px 18px 18px;
+  }
+  .scope-head{
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+    margin-bottom: 10px;
+  }
+  .scope-head h2{
+    font-family: var(--display);
+    font-size: 13px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin:0;
+  }
+  canvas#scopeCanvas{
+    width:100%; height: 130px; display:block;
+    background: rgba(0,0,0,0.2);
+    border-radius: 6px;
+  }
+
+  /* ---------- caption / aha overlay ---------- */
+  .caption{
+    position:absolute;
+    left: 18px; right: 18px; bottom: 14px;
+    background: rgba(6,14,30,0.88);
+    border: 1px solid var(--wave-glow);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-1);
+    line-height:1.45;
+    display:none;
+    backdrop-filter: blur(2px);
+  }
+  .caption.show{ display:block; }
+  .caption b{ color: var(--wave); }
+
+  footer{
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-3);
+    font-size: 12.5px;
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  }
+  footer a{ color: var(--text-2); }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">CBSE / ISC · Class 11 Physics · Waves</div>
+    <h1>Standing Waves on a Stretched String</h1>
+    <p class="sub">Drag the sliders, drag the probe on the string, and watch what actually determines
+      where the string stays still. <b>Hypothesis to test:</b> does tightening the string move the
+      quiet points (nodes) — or just change the pitch?</p>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT: main visualization -->
+    <div>
+      <div class="panel bracketed canvas-panel" id="mainPanelWrap" style="position:relative;">
+        <span class="bl"></span><span class="br"></span>
+        <div class="label-row">
+          <span class="tag">FIG. 1 — displacement <span style="color:var(--text-2)">y(x, t)</span> along the string</span>
+          <span class="tag" id="harmonicTag">n = 2 · second harmonic</span>
+        </div>
+        <canvas id="stringCanvas"></canvas>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--wave)"></i> resultant standing wave</span>
+          <span id="legComponents" style="display:none">
+            <i class="swatch" style="background:var(--right-wave)"></i> travels → &nbsp;
+            <i class="swatch" style="background:var(--left-wave)"></i> travels ←
+          </span>
+          <span><i class="swatch" style="background:var(--node)"></i> node (always at rest)</span>
+          <span><i class="swatch" style="background:var(--antinode)"></i> antinode (max swing)</span>
+          <span>⬤ draggable probe</span>
+        </div>
+        <div class="caption" id="ahaCaption"></div>
+      </div>
+
+      <div class="panel scope-panel">
+        <div class="scope-head">
+          <h2>FIG. 2 — probe oscilloscope: y(t) at the dragged point</h2>
+          <span class="badge mid" id="probeReadout">x = 0.30 m</span>
+        </div>
+        <canvas id="scopeCanvas"></canvas>
+        <p class="hint" id="probeHint">Drag the white marker on the string above. Park it exactly on a node and the trace goes flat — no matter how hard the string is plucked.</p>
+      </div>
+    </div>
+
+    <!-- RIGHT: controls + readouts -->
+    <div class="controls">
+
+      <div class="panel group">
+        <h2>Geometry &amp; Harmonic</h2>
+        <div class="field">
+          <div class="row"><span class="name">String length, L</span><span class="val" id="valL">1.20 m</span></div>
+          <input type="range" id="ctrlL" min="0.5" max="2.5" step="0.05" value="1.2">
+        </div>
+        <div class="field">
+          <div class="row"><span class="name">Harmonic number, n</span><span class="val" id="valN">2</span></div>
+          <input type="range" id="ctrlN" min="1" max="8" step="1" value="2">
+          <div class="hint">Only whole values of n satisfy "zero displacement at <em>both</em> fixed ends" — that's why a plucked string rings at specific pitches, not a smear of frequencies.</div>
+        </div>
+      </div>
+
+      <div class="panel group">
+        <h2>Material &amp; Tension</h2>
+        <div class="field">
+          <div class="row"><span class="name">Tension, T</span><span class="val" id="valT">12.0 N</span></div>
+          <input type="range" id="ctrlT" min="1" max="50" step="0.5" value="12">
+        </div>
+        <div class="field">
+          <div class="row"><span class="name">Linear density, μ</span><span class="val" id="valMu">2.0 g/m</span></div>
+          <input type="range" id="ctrlMu" min="1" max="10" step="0.1" value="2">
+        </div>
+        <div class="field">
+          <div class="row"><span class="name">Visual amplitude, A</span><span class="val" id="valA">8.0 cm</span></div>
+          <input type="range" id="ctrlA" min="2" max="15" step="0.5" value="8">
+          <div class="hint">Drawing scale only — real strings displace far less than this. Doesn't affect λ, v or f.</div>
+        </div>
+      </div>
+
+      <div class="panel group">
+        <h2>Playback</h2>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="icon primary" id="btnPlay" title="Play / pause">⏸</button>
+          <button class="icon" id="btnReset" title="Reset parameters">↺</button>
+          <div class="field" style="flex:1; margin-bottom:0;">
+            <div class="row"><span class="name">Speed</span><span class="val" id="valSpeed">1.0×</span></div>
+            <input type="range" id="ctrlSpeed" min="0.1" max="2" step="0.1" value="1">
+          </div>
+        </div>
+        <div class="toggle-row">
+          <span>Show the two traveling components</span>
+          <label class="switch"><input type="checkbox" id="ctrlComponents"><span class="slider-el"></span></label>
+        </div>
+      </div>
+
+      <div class="panel group">
+        <h2>Guided Insight</h2>
+        <p class="hint" style="margin-bottom:10px;">Common misconception: <em>"a tighter string changes where the node points are."</em> Run the demo — tension will sweep up and down while n and L stay locked. Watch the orange node marks.</p>
+        <div class="btn-row">
+          <button class="primary" id="btnAha" style="flex:1;">▶ Run "does tension move the nodes?" demo</button>
+        </div>
+      </div>
+
+      <div class="panel group">
+        <h2>Live Readouts</h2>
+        <div class="readout-grid">
+          <div class="readout"><div class="k">Wavelength λₙ</div><div class="v" id="rLambda">—</div></div>
+          <div class="readout"><div class="k">Wave speed v</div><div class="v" id="rV">—</div></div>
+          <div class="readout"><div class="k">Frequency fₙ</div><div class="v" id="rF">—</div></div>
+          <div class="readout"><div class="k">Angular freq. ω</div><div class="v" id="rOmega">—</div></div>
+          <div class="readout"><div class="k">Wave number k</div><div class="v" id="rK">—</div></div>
+          <div class="readout"><div class="k">Nodes / Antinodes</div><div class="v" id="rCounts">—</div></div>
+        </div>
+        <div class="equation" id="rEquation">y(x,t) = —</div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <span>Built for the Interactive Simulation Engineering challenge · vanilla HTML5 Canvas, no dependencies.</span>
+    <span>Physics: v = √(T/μ), λₙ = 2L/n, fₙ = v/λₙ</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     PHYSICS — pure functions, no DOM/canvas concerns.
+     v      : wave speed on the string, m/s      = sqrt(T / mu)
+     lambda : wavelength of harmonic n, m         = 2L / n
+     f      : frequency of harmonic n, Hz         = v / lambda
+     omega  : angular frequency, rad/s            = 2*pi*f
+     k      : wave number, rad/m                  = 2*pi/lambda
+     Standing wave (both ends fixed, node at x=0 and x=L):
+        y(x,t) = A * sin(k x) * cos(omega t)
+     Decomposition into two counter-propagating traveling waves
+     of half the amplitude each (this sum is the actual physical
+     origin of a standing wave — see sin(a)+sin(b) identity):
+        y_right(x,t) = (A/2) * sin(k x - omega t)
+        y_left (x,t) = (A/2) * sin(k x + omega t)
+        y_right + y_left === y(x,t)   [sum-to-product identity]
+     ============================================================ */
+  function waveSpeed(T_newton, mu_gpm){
+    const mu_kgpm = Math.max(mu_gpm, 0.001) / 1000;
+    return Math.sqrt(Math.max(T_newton, 0.001) / mu_kgpm);
+  }
+  function wavelength(L_m, n){ return (2 * L_m) / Math.max(n, 1); }
+  function frequency(v, lambda){ return v / Math.max(lambda, 1e-9); }
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  const state = {
+    L: 1.2,        // metres
+    T: 12,         // newtons
+    mu: 2.0,       // g/m
+    n: 2,          // harmonic number (integer)
+    A: 0.08,       // visual amplitude, metres
+    speed: 1.0,    // playback multiplier
+    playing: true,
+    showComponents: false,
+    probeX: 0.3,   // metres along the string, clamped to [0, L]
+    simTime: 0,    // seconds, advances only while playing
+    ahaRunning: false,
+  };
+
+  const REF_AMP_RANGE = 0.16; // metres -> maps to plot half-height, keeps scale stable across A slider
+
+  /* ============================================================
+     DOM refs
+     ============================================================ */
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    L: $('ctrlL'), T: $('ctrlT'), mu: $('ctrlMu'), n: $('ctrlN'), A: $('ctrlA'), speed: $('ctrlSpeed'),
+    components: $('ctrlComponents'),
+    valL: $('valL'), valT: $('valT'), valMu: $('valMu'), valN: $('valN'), valA: $('valA'), valSpeed: $('valSpeed'),
+    btnPlay: $('btnPlay'), btnReset: $('btnReset'), btnAha: $('btnAha'),
+    harmonicTag: $('harmonicTag'), legComponents: $('legComponents'),
+    rLambda: $('rLambda'), rV: $('rV'), rF: $('rF'), rOmega: $('rOmega'), rK: $('rK'), rCounts: $('rCounts'),
+    rEquation: $('rEquation'),
+    probeReadout: $('probeReadout'), probeHint: $('probeHint'),
+    ahaCaption: $('ahaCaption'),
+    stringCanvas: $('stringCanvas'), scopeCanvas: $('scopeCanvas'),
+  };
+
+  const ORDINAL = ['zeroth','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth'];
+
+  function sliderFill(inputEl){
+    const min = parseFloat(inputEl.min), max = parseFloat(inputEl.max), v = parseFloat(inputEl.value);
+    const pct = ((v - min) / (max - min)) * 100;
+    inputEl.style.setProperty('--fill', pct + '%');
+  }
+
+  /* ============================================================
+     CANVAS SETUP (device-pixel-ratio aware)
+     ============================================================ */
+  function fitCanvas(canvas){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h){
+      canvas.width = w; canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, cssW: rect.width, cssH: rect.height };
+  }
+
+  const stringCanvas = els.stringCanvas;
+  const scopeCanvas = els.scopeCanvas;
+
+  const PLOT_MARGIN = { left: 26, right: 26, top: 34, bottom: 34 };
+
+  /* Ring buffer for the oscilloscope trace */
+  const SCOPE_WINDOW = 3.0; // seconds visible
+  let scopeBuffer = []; // {t, y}
+
+  let dragging = false;
+
+  /* ============================================================
+     DERIVED PHYSICS (recomputed whenever a control changes)
+     ============================================================ */
+  let derived = {};
+  function recompute(){
+    const v = waveSpeed(state.T, state.mu);
+    const lambda = wavelength(state.L, state.n);
+    const f = frequency(v, lambda);
+    const omega = 2 * Math.PI * f;
+    const k = 2 * Math.PI / lambda;
+    derived = { v, lambda, f, omega, k };
+  }
+
+  function y_resultant(x, t){
+    return state.A * Math.sin(derived.k * x) * Math.cos(derived.omega * t);
+  }
+  function y_right(x, t){
+    return (state.A / 2) * Math.sin(derived.k * x - derived.omega * t);
+  }
+  function y_left(x, t){
+    return (state.A / 2) * Math.sin(derived.k * x + derived.omega * t);
+  }
+
+  function nodePositions(){
+    const arr = [];
+    for (let m = 0; m <= state.n; m++) arr.push(m * state.L / state.n);
+    return arr;
+  }
+  function antinodePositions(){
+    const arr = [];
+    for (let m = 0; m < state.n; m++) arr.push((2 * m + 1) * state.L / (2 * state.n));
+    return arr;
+  }
+  function isNearNode(x){
+    const tolerance = state.L * 0.012;
+    return nodePositions().some(nx => Math.abs(nx - x) < tolerance);
+  }
+  function isNearAntinode(x){
+    const tolerance = state.L * 0.02;
+    return antinodePositions().some(ax => Math.abs(ax - x) < tolerance);
+  }
+
+  /* ============================================================
+     READOUT / LABEL UPDATES
+     ============================================================ */
+  function fmt(v, digits){ return Number(v).toFixed(digits); }
+
+  function updateReadouts(){
+    els.rLambda.innerHTML = fmt(derived.lambda, 3) + ' <span style="color:var(--text-3)">m</span>';
+    els.rV.innerHTML = fmt(derived.v, 2) + ' <span style="color:var(--text-3)">m/s</span>';
+    els.rF.innerHTML = fmt(derived.f, 2) + ' <span style="color:var(--text-3)">Hz</span>';
+    els.rOmega.innerHTML = fmt(derived.omega, 2) + ' <span style="color:var(--text-3)">rad/s</span>';
+    els.rK.innerHTML = fmt(derived.k, 2) + ' <span style="color:var(--text-3)">rad/m</span>';
+    els.rCounts.innerHTML = (state.n + 1) + ' <span style="color:var(--text-3)">/</span> ' + state.n;
+
+    els.rEquation.innerHTML =
+      'y(x,t) = ' + fmt(state.A, 3) + ' · sin(' + fmt(derived.k, 2) + 'x) · cos(' + fmt(derived.omega, 2) + 't)'
+      + '  <span class="dim">[m]</span>';
+
+    const ord = ORDINAL[state.n] || (state.n + 'th');
+    els.harmonicTag.textContent = 'n = ' + state.n + ' · ' + ord + ' harmonic';
+
+    els.valL.textContent = fmt(state.L, 2) + ' m';
+    els.valT.textContent = fmt(state.T, 1) + ' N';
+    els.valMu.textContent = fmt(state.mu, 1) + ' g/m';
+    els.valN.textContent = state.n;
+    els.valA.textContent = fmt(state.A * 100, 1) + ' cm';
+    els.valSpeed.textContent = fmt(state.speed, 1) + '×';
+
+    const probeY = y_resultant(state.probeX, state.simTime);
+    let tag = '';
+    if (isNearNode(state.probeX)) tag = '<span class="badge node">NODE — always 0</span>';
+    else if (isNearAntinode(state.probeX)) tag = '<span class="badge anti">ANTINODE — max swing</span>';
+    else tag = '<span class="badge mid">between</span>';
+    els.probeReadout.innerHTML = 'x = ' + fmt(state.probeX, 2) + ' m &nbsp;·&nbsp; y = ' + fmt(probeY * 100, 2) + ' cm ' + tag;
+  }
+
+  /* ============================================================
+     DRAWING — main string canvas
+     ============================================================ */
+  function drawString(){
+    const { ctx, cssW, cssH } = fitCanvas(stringCanvas);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const plotW = cssW - PLOT_MARGIN.left - PLOT_MARGIN.right;
+    const plotH = cssH - PLOT_MARGIN.top - PLOT_MARGIN.bottom;
+    const midY = PLOT_MARGIN.top + plotH / 2;
+    const scaleY = (plotH / 2) / REF_AMP_RANGE;
+
+    const xToPx = (x) => PLOT_MARGIN.left + (x / state.L) * plotW;
+    const yToPx = (y) => midY - y * scaleY;
+
+    // faint centerline
+    ctx.strokeStyle = 'rgba(150,190,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PLOT_MARGIN.left, midY);
+    ctx.lineTo(cssW - PLOT_MARGIN.right, midY);
+    ctx.stroke();
+
+    // envelope (dashed) ± A sin(kx)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,209,102,0.35)';
+    ctx.setLineDash([3, 5]);
+    ctx.lineWidth = 1;
+    [1, -1].forEach(sign => {
+      ctx.beginPath();
+      const steps = 120;
+      for (let i = 0; i <= steps; i++){
+        const x = (i / steps) * state.L;
+        const envY = sign * state.A * Math.abs(Math.sin(derived.k * x));
+        const px = xToPx(x), py = yToPx(envY);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // component traveling waves (optional)
+    if (state.showComponents){
+      const drawWave = (fn, color) => {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        const steps = 160;
+        for (let i = 0; i <= steps; i++){
+          const x = (i / steps) * state.L;
+          const px = xToPx(x), py = yToPx(fn(x, state.simTime));
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      drawWave(y_right, 'rgba(240,171,252,0.85)');
+      drawWave(y_left, 'rgba(125,211,252,0.85)');
+    }
+
+    // resultant standing wave (solid, glowing)
+    ctx.beginPath();
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#5eead4';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(94,234,212,0.55)';
+    ctx.shadowBlur = 10;
+    const steps = 220;
+    for (let i = 0; i <= steps; i++){
+      const x = (i / steps) * state.L;
+      const px = xToPx(x), py = yToPx(y_resultant(x, state.simTime));
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // fixed posts at both ends
+    ctx.fillStyle = '#33455f';
+    ctx.fillRect(xToPx(0) - 4, midY - plotH / 2 - 6, 8, plotH + 12);
+    ctx.fillRect(xToPx(state.L) - 4, midY - plotH / 2 - 6, 8, plotH + 12);
+
+    // node markers — emphasized with a real (canvas-drawn) pulse while the
+    // Aha demo runs, so the eye is pulled to "these dots aren't moving".
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pulseT = (state.ahaRunning && !reducedMotion) ? (0.5 + 0.5 * Math.sin(performance.now() / 170)) : 0;
+    const emphasize = state.ahaRunning; // static (non-animated) emphasis even under reduced-motion
+    nodePositions().forEach(nx => {
+      const px = xToPx(nx), py = yToPx(0);
+      if (emphasize){
+        ctx.beginPath();
+        ctx.arc(px, py, 9 + pulseT * 6, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251,146,60,${0.22 + pulseT * 0.18})`;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fb923c';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(6,14,30,0.8)';
+      ctx.stroke();
+    });
+
+    // antinode markers (sit on the envelope, above the axis)
+    antinodePositions().forEach(ax => {
+      const px = xToPx(ax), py = yToPx(state.A);
+      ctx.beginPath();
+      ctx.moveTo(px, py - 8);
+      ctx.lineTo(px + 6, py - 1);
+      ctx.lineTo(px - 6, py - 1);
+      ctx.closePath();
+      ctx.fillStyle = '#ffd166';
+      ctx.fill();
+    });
+
+    // probe marker
+    const probePy = yToPx(y_resultant(state.probeX, state.simTime));
+    const probePx = xToPx(state.probeX);
+    ctx.beginPath();
+    ctx.arc(probePx, probePy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#eaf2ff';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#5eead4';
+    ctx.stroke();
+    // vertical guide from probe down to axis
+    ctx.setLineDash([2, 3]);
+    ctx.strokeStyle = 'rgba(234,242,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(probePx, probePy);
+    ctx.lineTo(probePx, yToPx(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /* ============================================================
+     DRAWING — oscilloscope strip
+     ============================================================ */
+  function drawScope(){
+    const { ctx, cssW, cssH } = fitCanvas(scopeCanvas);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const m = { left: 10, right: 10, top: 12, bottom: 12 };
+    const plotW = cssW - m.left - m.right;
+    const plotH = cssH - m.top - m.bottom;
+    const midY = m.top + plotH / 2;
+    const scaleY = (plotH / 2) / REF_AMP_RANGE;
+
+    ctx.strokeStyle = 'rgba(150,190,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(m.left, midY); ctx.lineTo(cssW - m.right, midY);
+    ctx.stroke();
+
+    if (scopeBuffer.length < 2) return;
+    const tNow = state.simTime;
+    const tMin = tNow - SCOPE_WINDOW;
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = 'rgba(94,234,212,0.5)';
+    ctx.shadowBlur = 6;
+    let started = false;
+    for (let i = 0; i < scopeBuffer.length; i++){
+      const s = scopeBuffer[i];
+      if (s.t < tMin) continue;
+      const px = m.left + ((s.t - tMin) / SCOPE_WINDOW) * plotW;
+      const py = midY - s.y * scaleY;
+      if (!started){ ctx.moveTo(px, py); started = true; } else { ctx.lineTo(px, py); }
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  /* ============================================================
+     ANIMATION LOOP
+     ============================================================ */
+  let lastFrameMs = null;
+  function frame(nowMs){
+    if (lastFrameMs === null) lastFrameMs = nowMs;
+    const dt = Math.min(0.05, (nowMs - lastFrameMs) / 1000); // clamp to avoid jumps on tab-switch
+    lastFrameMs = nowMs;
+
+    if (state.playing){
+      state.simTime += dt * state.speed;
+      scopeBuffer.push({ t: state.simTime, y: y_resultant(state.probeX, state.simTime) });
+      const cutoff = state.simTime - SCOPE_WINDOW - 0.5;
+      while (scopeBuffer.length && scopeBuffer[0].t < cutoff) scopeBuffer.shift();
+    }
+
+    drawString();
+    drawScope();
+    updateReadouts();
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ============================================================
+     EVENT WIRING
+     ============================================================ */
+  function onControlChange(){
+    state.L = parseFloat(els.L.value);
+    state.T = parseFloat(els.T.value);
+    state.mu = parseFloat(els.mu.value);
+    state.n = parseInt(els.n.value, 10);
+    state.A = parseFloat(els.A.value) / 100; // cm -> m
+    state.speed = parseFloat(els.speed.value);
+    state.probeX = Math.min(state.probeX, state.L);
+
+    [els.L, els.T, els.mu, els.n, els.A, els.speed].forEach(sliderFill);
+    recompute();
+  }
+
+  [els.L, els.T, els.mu, els.n, els.A, els.speed].forEach(el => {
+    el.addEventListener('input', onControlChange);
+  });
+
+  els.components.addEventListener('change', () => {
+    state.showComponents = els.components.checked;
+    els.legComponents.style.display = state.showComponents ? 'inline' : 'none';
+  });
+
+  els.btnPlay.addEventListener('click', () => {
+    state.playing = !state.playing;
+    els.btnPlay.textContent = state.playing ? '⏸' : '▶';
+  });
+
+  const DEFAULTS = { L: 1.2, T: 12, mu: 2.0, n: 2, A: 8, speed: 1 };
+  els.btnReset.addEventListener('click', () => {
+    els.L.value = DEFAULTS.L; els.T.value = DEFAULTS.T; els.mu.value = DEFAULTS.mu;
+    els.n.value = DEFAULTS.n; els.A.value = DEFAULTS.A; els.speed.value = DEFAULTS.speed;
+    els.components.checked = false;
+    state.showComponents = false;
+    els.legComponents.style.display = 'none';
+    state.probeX = 0.3;
+    onControlChange();
+  });
+
+  /* ---- probe dragging on the string canvas ---- */
+  function pointerXToMeters(clientX){
+    const rect = stringCanvas.getBoundingClientRect();
+    const usableLeft = rect.left + PLOT_MARGIN.left;
+    const usableWidth = rect.width - PLOT_MARGIN.left - PLOT_MARGIN.right;
+    const frac = (clientX - usableLeft) / usableWidth;
+    return Math.min(state.L, Math.max(0, frac * state.L));
+  }
+  function pointerDown(e){
+    dragging = true;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    state.probeX = pointerXToMeters(clientX);
+  }
+  function pointerMove(e){
+    if (!dragging) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    state.probeX = pointerXToMeters(clientX);
+    e.preventDefault();
+  }
+  function pointerUp(){ dragging = false; }
+
+  stringCanvas.addEventListener('mousedown', pointerDown);
+  window.addEventListener('mousemove', pointerMove);
+  window.addEventListener('mouseup', pointerUp);
+  stringCanvas.addEventListener('touchstart', pointerDown, { passive: true });
+  window.addEventListener('touchmove', pointerMove, { passive: false });
+  window.addEventListener('touchend', pointerUp);
+
+  /* ---- "Aha!" guided demo: sweep tension, freeze n & L, prove nodes don't move ---- */
+  function runAhaDemo(){
+    if (state.ahaRunning) return;
+    state.ahaRunning = true;
+    els.btnAha.disabled = true;
+    els.T.disabled = true;
+    const caption = els.ahaCaption;
+    caption.classList.add('show');
+
+    const startT = state.T;
+    const lowT = 2, highT = 48;
+    const totalMs = 7000;
+    const t0 = performance.now();
+
+    caption.innerHTML = '<b>Watch the orange nodes, not the string.</b> Tension is about to sweep way down, then way up — n and L are locked.';
+
+    function ease(u){ return 0.5 - 0.5 * Math.cos(Math.PI * u); } // smootherstep-ish, in/out
+
+    function step(now){
+      const u = Math.min(1, (now - t0) / totalMs);
+      let T;
+      if (u < 0.45){
+        T = startT + (lowT - startT) * ease(u / 0.45);
+      } else if (u < 0.85){
+        T = lowT + (highT - lowT) * ease((u - 0.45) / 0.40);
+      } else {
+        T = highT + (startT - highT) * ease((u - 0.85) / 0.15);
+      }
+      els.T.value = T.toFixed(2);
+      onControlChange();
+
+      if (u > 0.15 && u < 0.95){
+        caption.innerHTML = '<b>f<sub>n</sub> = ' + fmt(derived.f, 2) + ' Hz right now</b> — pitch is changing fast. '
+          + 'But every node (orange dot) is sitting exactly where it started: x = m·L/n. '
+          + 'Node position only depends on geometry, never on tension.';
+      }
+
+      if (u < 1){
+        requestAnimationFrame(step);
+      } else {
+        caption.innerHTML = '<b>Conclusion:</b> tension (and hence wave speed v = √(T/μ)) sets the <em>frequency</em>. '
+          + 'It never relocates a node — those are fixed by L and n alone (x = m·L/n).';
+        setTimeout(() => {
+          caption.classList.remove('show');
+          els.btnAha.disabled = false;
+          els.T.disabled = false;
+          state.ahaRunning = false;
+        }, 3200);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+  els.btnAha.addEventListener('click', runAhaDemo);
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  window.addEventListener('resize', () => { fitCanvas(stringCanvas); fitCanvas(scopeCanvas); });
+  onControlChange();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
